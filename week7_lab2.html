@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Week 07 Lab Exercise 2 – Mouse Target</title>
+<style>
+  body {
+    font-family: Arial;
+    text-align: center;
+    margin: 0;
+    padding: 20px;
+  }
+  h1 {
+    font-size: 36px;
+    color: #007bff;
+  }
+  canvas {
+    border: 2px solid #007bff;
+    background-color: #f0f0f0;
+    display: block;
+    margin: 20px auto;
+  }
+  #status {
+    font-size: 18px;
+    margin-top: 10px;
+    min-height: 30px;
+  }
+  button {
+    padding: 10px 20px;
+    font-size: 18px;
+    margin: 5px;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<h1>Human motor performance in a mouse-based target selection task</h1>
+<p>Click the shaking green target while ignoring red ghosts. Track your reaction time and accuracy.</p>
+
+<button id="startBtn">Start Experiment</button>
+<button id="stopBtn" disabled>Stop Experiment</button>
+
+<div id="status"></div>
+<canvas id="gameCanvas" width="600" height="400"></canvas>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const statusDiv = document.getElementById('status');
+const startBtn = document.getElementById('startBtn');
+const stopBtn = document.getElementById('stopBtn');
+
+let target = { x: 0, y: 0, size: 30 };
+let ghosts = [];
+let shaking = false;
+let startTime;
+let reactionTimes = [];
+let trials = 0;
+const maxTrials = 5;
+let animationId;
+let shakeDir = 1;
+const speed = 1.5;
+
+// Initialize ghosts
+function createGhosts(num=3) {
+  ghosts = [];
+  for (let i=0; i<num; i++) {
+    ghosts.push({
+      x: Math.random() * (canvas.width-40) + 20,
+      y: Math.random() * (canvas.height-40) + 20,
+      size: 30,
+      dx: (Math.random()-0.5)*2,
+      dy: (Math.random()-0.5)*2
+    });
+  }
+}
+
+// Draw all objects
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Draw ghosts
+  ctx.fillStyle = 'rgba(200,0,0,0.7)';
+  ghosts.forEach(g => {
+    ctx.beginPath();
+    ctx.arc(g.x, g.y, g.size, 0, 2*Math.PI);
+    ctx.fill();
+  });
+
+  // Draw target
+  ctx.fillStyle = 'green';
+  ctx.beginPath();
+  ctx.arc(target.x, target.y, target.size, 0, 2*Math.PI);
+  ctx.fill();
+}
+
+// Update ghost positions
+function updateGhosts() {
+  ghosts.forEach(g => {
+    g.x += g.dx;
+    g.y += g.dy;
+    if (g.x < g.size || g.x > canvas.width - g.size) g.dx *= -1;
+    if (g.y < g.size || g.y > canvas.height - g.size) g.dy *= -1;
+  });
+}
+
+// Shake target diagonally
+function shakeTarget() {
+  target.x += speed * shakeDir;
+  target.y += speed * shakeDir;
+  if (target.x < 50 || target.x > canvas.width - 50) shakeDir *= -1;
+  if (target.y < 50 || target.y > canvas.height - 50) shakeDir *= -1;
+}
+
+// Main animation loop
+function animate() {
+  updateGhosts();
+  if (shaking) shakeTarget();
+  draw();
+  animationId = requestAnimationFrame(animate);
+}
+
+// Start a trial
+function startTrial() {
+  if (animationId) cancelAnimationFrame(animationId);
+  target.x = Math.random() * (canvas.width-100) + 50;
+  target.y = Math.random() * (canvas.height-100) + 50;
+  shaking = true;
+  startTime = new Date().getTime();
+  createGhosts(3);
+  animate();
+}
+
+// Handle mouse click
+canvas.addEventListener('click', (e) => {
+  if (!shaking) return;
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  const dx = mx - target.x;
+  const dy = my - target.y;
+  const dist = Math.sqrt(dx*dx + dy*dy);
+
+  if (dist <= target.size) {
+    const reactionTime = new Date().getTime() - startTime;
+    reactionTimes.push(reactionTime);
+    trials++;
+    statusDiv.textContent = `Trial ${trials}: ✅ Hit! Reaction Time = ${reactionTime} ms`;
+    shaking = false;
+    cancelAnimationFrame(animationId);
+
+    if (trials < maxTrials) {
+      setTimeout(startTrial, 400); // faster transition
+    } else {
+      const avg = (reactionTimes.reduce((a,b)=>a+b,0)/reactionTimes.length).toFixed(2);
+      statusDiv.innerHTML += `<br>✅ Experiment finished! Average Reaction Time = ${avg} ms`;
+      startBtn.disabled = false;
+      stopBtn.disabled = true;
+    }
+  }
+});
+
+// Start Experiment
+startBtn.addEventListener('click', () => {
+  trials = 0;
+  reactionTimes = [];
+  statusDiv.textContent = '';
+  startBtn.disabled = true;
+  stopBtn.disabled = false;
+  startTrial();
+});
+
+// Stop Experiment
+stopBtn.addEventListener('click', () => {
+  shaking = false;
+  if (animationId) cancelAnimationFrame(animationId);
+  trials = 0;
+  reactionTimes = [];
+  statusDiv.textContent = '❌ Experiment stopped by user.';
+  startBtn.disabled = false;
+  stopBtn.disabled = true;
+});
+</script>
+</body>
+</html>
